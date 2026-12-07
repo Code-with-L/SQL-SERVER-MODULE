@@ -126,6 +126,21 @@ Built strictly from the four lecturer manuals, in dependency order.
 **Scripts:** [`reference/scripts/06_monitoring/`](reference/scripts/06_monitoring) ·
 **Notes:** [Manual 4](reference/notes/04_manual_4_monitoring.md)
 
+### Part 5 — Administration (the added manual) `◔`
+- [x] System databases
+- [x] Backup & Restore — full, differential, log, restore chain
+- [x] Logins, users, permissions
+- [x] Roles (fixed, user-defined, nested)
+- [ ] Database Mail
+- [x] Blocking & deadlock *(see Part 4)*
+- [x] Table partitioning
+- [ ] Contained databases *(needs an instance-level setting)*
+- [ ] Import / Export
+- [ ] TDE encryption *(needs your approval)*
+
+**Scripts:** [`reference/scripts/08_administration/`](reference/scripts/08_administration) ·
+**Notes:** [Manual 5](reference/notes/06_manual_5_administration.md)
+
 ---
 
 ## 🧱 The Course Schema
@@ -215,7 +230,8 @@ SQL-SERVER-MODULE/
 │   │   ├── 02_manual_2_tables.md
 │   │   ├── 03_manual_3_snapshots_replication.md
 │   │   ├── 04_manual_4_monitoring.md
-│   │   └── 05_exercises_and_answers.md
+│   │   ├── 05_exercises_and_answers.md
+│   │   └── 06_manual_5_administration.md
 │   ├── scripts/               # annotated example scripts, Parts 1–4
 │   │   ├── 01_databases/      # Part 1 — CREATE DATABASE, filegroups, instances
 │   │   ├── 02_tables/         # Part 2 — CREATE TABLE, types, IDENTITY, temp tables
@@ -223,7 +239,8 @@ SQL-SERVER-MODULE/
 │   │   ├── 04_snapshots/      # Part 3 — create / read / drop snapshots
 │   │   ├── 05_replication/    # Part 3 — types, agents, inspection queries
 │   │   ├── 06_monitoring/     # Part 4 — locks, blocking, deadlocks, isolation
-│   │   └── 07_bikestores/     # Sample DB — build, load and drop BikeStores
+│   │   ├── 07_bikestores/     # Sample DB — build, load and drop BikeStores
+│   │   └── 08_administration/ # Part 5 — backup, roles, partitioning, TDE, mail
 │   └── assets/                # 11 animated SVG diagrams (no JS, no GIFs)
 │       ├── logo.svg ├── banner.svg ├── schema.svg ├── codeeditor.svg
 │       ├── gitlog.svg ├── copyonwrite.svg ├── deadlock.svg ├── isolation.svg
@@ -476,8 +493,8 @@ committed — they are Microsoft-copyrighted documentation):
 | 2 | Tables, data types, temporary tables, permissions, `GRANT` | ✅ converted |
 | 3 | Database snapshots and replication | ✅ converted |
 | 4 | Profiler, SQL Trace, locking, deadlocks, isolation levels | ✅ converted |
-| 5 | SQL Server Administration (added later) | ⏳ converting |
-| — | Loading Sample Database (instructions for BikeStores) | ⏳ converting |
+| 5 | SQL Server Administration (added later) | ✅ converted |
+| — | Loading Sample Database (instructions for BikeStores) | ✅ converted |
 
 The **BikeStores** sample database scripts are tracked in Git under
 `reference/scripts/07_bikestores/`; the PDFs stay local like the manuals.
