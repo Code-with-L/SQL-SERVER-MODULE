@@ -67,22 +67,50 @@ GO
 -- specific reason and has measured it.
 
 -- ---------------------------------------------------------------------------
--- 2. Reading the SQL Server error log for deadlock graphs
+-- 2. Where the deadlock graph ACTUALLY lives
 --
---   SQL Server writes a full deadlock XML graph to the ERRORLOG for EVERY
---   deadlock, in the ERRORLOG (not the Messages pane). The Messages pane only
---   shows you Msg 1205.
+--   Corrected after testing: on modern SQL Server (2008 onward), the deadlock
+--   XML graph is NOT written to the error log by default. It is captured by the
+--   built-in Extended Events session called system_health, which writes to:
+--       - an in-memory ring buffer  (sys.dm_xe_session_targets)
+--       - .xel files on disk        (fn_xe_file_target_read_file)
 --
---   sp_readerrorlog reads it from T-SQL - read only, no side effects:
+--   The error log only gets the graph if trace flag 1222 is enabled
+--   (or 1204 for the older short form):
+--       DBCC TRACEON (1222, -1);   -- global, until restart
 -- ============================================================================
+
+-- 2a. From the ring buffer (fast, but it rolls over on a busy server)
+SET QUOTED_IDENTIFIER ON;
+GO
+SELECT TOP 5
+    e.n.value('(@timestamp)[1]', 'varchar(40)') AS WhenItHappened,
+    e.n.value('(data[@name="xml_report"]/value)[1]', 'nvarchar(max)') AS DeadlockXML
+FROM (SELECT CAST(t.target_data AS xml) AS xd
+      FROM sys.dm_xe_session_targets t
+      JOIN sys.dm_xe_sessions s ON s.address = t.event_session_address
+      WHERE s.name = 'system_health' AND t.target_name = 'ring_buffer') rb
+CROSS APPLY rb.xd.nodes('//event[@name="xml_deadlock_report"]') AS e(n);
+GO
+
+-- 2b. From the .xel files on disk (survives a restart of the ring buffer)
+SELECT TOP 3
+    x.ev.value('(event/@timestamp)[1]', 'varchar(40)') AS WhenItHappened,
+    x.ev.value('(event/data[@name="xml_report"]/value)[1]', 'nvarchar(max)') AS DeadlockXML
+FROM sys.fn_xe_file_target_read_file(
+        'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\Log\system_health*.xel',
+        NULL, NULL, NULL) AS f
+CROSS APPLY (SELECT CAST(f.event_data AS xml) AS ev) AS x
+WHERE x.ev.value('(event/@name)[1]', 'varchar(60)') = 'xml_deadlock_report';
+GO
+-- The .xel path differs per instance - find it with:
+--   SELECT SERVERPROPERTY('ErrorLogFileName');
+-- XML methods require QUOTED_IDENTIFIER ON, which is why the SET is above.
+
+-- 2c. If trace flag 1222 IS on, the error log also has it:
 EXEC sp_readerrorlog 0, 1, 'deadlock';
 GO
--- Returns every logged line containing "deadlock". On a busy server this can
--- be thousands of rows and slow to render. Narrow it by date if needed:
---   EXEC sp_readerrorlog 0, 1, 'deadlock', '2026-09-30';
---
---   In SSMS you can also read it directly:
---   Management > SQL Server Logs > right-click current log > View SQL Server Log
+--   In SSMS: Management > SQL Server Logs > right-click > View SQL Server Log
 
 -- ---------------------------------------------------------------------------
 -- 3. Count deadlocks since start-up
