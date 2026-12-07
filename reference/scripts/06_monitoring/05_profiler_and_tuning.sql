@@ -60,14 +60,16 @@ GO
 -- 2b. THE MOST IMPORTANT DMV IN SQL SERVER: what are we WAITING on?
 SELECT
     wait_type                          AS WaitType,
-    wait_type_desc                     AS WhatItMeans,
-    current_waiting_tasks_count        AS SessionsWaiting,
+    waiting_tasks_count               AS TasksWaiting,
+    wait_time_ms                       AS TotalWaitMs,
     max_wait_time_ms                   AS WorstWaitMs,
     signal_wait_time_ms                AS TimeWaitingOnCpu
 FROM sys.dm_os_wait_stats
-WHERE current_waiting_tasks_count > 0
-ORDER BY current_waiting_tasks_count DESC;
+WHERE waiting_tasks_count > 0
+ORDER BY wait_time_ms DESC;
 GO
+-- (There is no wait_type_desc column - the wait type names below are the
+--  documentation of what each one means.)
 -- NOT THREADSAFE        - short-term, CPU-bound. Normal, ignore it.
 -- CXPACKET              - parallelism. Often fine.
 -- PAGEIOLATCH           - a page was not in memory and had to be read from
@@ -86,9 +88,9 @@ GO
 
 -- 2c. Buffer cache: is memory working?
 SELECT
-    (SELECT CAST(SUM(object_resident_page_count) * 8.0 / 1024 AS decimal(10,2))
-     FROM sys.dm_os_buffer_descriptors)  AS ResidentMB,
-    (SELECT CAST(physical_memory_in_bytes * 1.0 / 1024 / 1024 / 1024 AS decimal(10,2))
+    (SELECT CAST(COUNT(*) * 8.0 / 1024 AS decimal(10,2))
+     FROM sys.dm_os_buffer_descriptors)  AS BufferPoolMB,
+    (SELECT CAST(total_physical_memory_kb / 1024.0 / 1024 AS decimal(10,2))
      FROM sys.dm_os_sys_memory)          AS PhysicalMemoryGB;
 GO
 -- If ResidentMB is a large fraction of PhysicalMemoryGB, the cache is doing
@@ -170,7 +172,7 @@ GO
 
 -- 5a. Cached procedure definitions, with how often each is called
 SELECT TOP 15
-    OBJECT_NAME(p.object_id, p.dbid) AS ProcedureName,
+    OBJECT_NAME(p.object_id, p.database_id) AS ProcedureName,
     p.execution_count               AS Executions,
     DATEDIFF(SECOND, p.last_execution_time, SYSDATETIME())
                                        AS SecondsSinceLastRun
@@ -297,11 +299,12 @@ GO
 -- Also check for UNUSED COLUMN KEYS:
 SELECT
     s.name                AS IndexName,
-    c.name                AS ColumnName,
+    col.name              AS ColumnName,
     c.index_column_id,
     c.is_included_column  AS IsIncludedColumn
 FROM sys.indexes s
 JOIN sys.index_columns c ON c.object_id = s.object_id AND c.index_id = s.index_id
+JOIN sys.columns col     ON col.object_id = c.object_id AND col.column_id = c.column_id
 WHERE s.object_id = OBJECT_ID('dbo.CustomerAddress')
 ORDER BY s.name, c.index_column_id;
 GO

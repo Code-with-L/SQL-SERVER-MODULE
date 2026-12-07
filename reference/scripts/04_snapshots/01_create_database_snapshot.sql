@@ -40,11 +40,14 @@ GO
 --   a snapshot file. The paths must already exist on disk.
 -- ============================================================================
 
-CREATE DATABASE StudentRecordsDB_snap1
-ON
-    ( NAME = StudentRecordsDB,
-      FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\StudentRecordsDB.ssn' )
-AS SNAPSHOT OF StudentRecordsDB;
+IF DB_ID('StudentRecordsDB_snap1') IS NULL
+    CREATE DATABASE StudentRecordsDB_snap1
+    ON
+        ( NAME = StudentRecordsDB,
+          FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\StudentRecordsDB.ssn' )
+    AS SNAPSHOT OF StudentRecordsDB;
+ELSE
+    PRINT 'Snapshot StudentRecordsDB_snap1 already exists.';
 GO
 
 -- ============================================================================
@@ -53,12 +56,15 @@ GO
 SELECT
     name,
     source_database_id,
-    is_read_only,
-    source_database_name
+    DB_NAME(source_database_id) AS SourceDatabase,
+    is_read_only
 FROM sys.databases
-WHERE name LIKE 'StudentRecordsDB%';
+WHERE source_database_id IS NOT NULL;
 GO
--- source_database_id is NULL for a snapshot and set for a real database.
+-- source_database_id is NULL for a normal database and set for a snapshot.
+-- There is no column called source_database_name - to get the NAME you call
+-- DB_NAME(source_database_id). (A lesson: SET PARSEONLY checks SYNTAX, not
+-- whether a column exists - this bug only appeared at run time.)
 -- is_read_only = 1 confirms the snapshot cannot be written to.
 
 -- ============================================================================
@@ -86,7 +92,7 @@ GO
 USE StudentRecordsDB_snap1;
 GO
 
-SELECT 'this is the SNAPSHOT' AS Which, COUNT(*) AS RowCount FROM dbo.Customer;
+SELECT 'this is the SNAPSHOT' AS Which, COUNT(*) AS [RowCount] FROM dbo.Customer;
 GO
 
 -- Proof it is read-only:

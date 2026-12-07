@@ -81,43 +81,33 @@ GO
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
--- Inspect what replication exists on THIS instance.
---   These are read-only catalogue views. Safe to run any time.
+-- Is replication even INSTALLED on this instance?
+--
+--   Replication is an optional feature chosen at install time. If it was not
+--   installed, msdb has no replication tables at all, and any query against
+--   them fails with Msg 208 (Invalid object name).
+--
+--   Probe for an object you actually depend on before querying it:
 -- ---------------------------------------------------------------------------
-SELECT
-    r.name        AS PublisherName,
-    r.publisher_db AS PublisherDatabase
-FROM msdb.dbo.MSreplication_services r
-WHERE r.publisher_db IS NOT NULL;
-GO
--- Expect zero rows: replication has not been configured, and it does not
--- need to be for the course. The views still answer "what would I have?"
-
--- Published tables (articles) configured anywhere on this server:
-SELECT
-    sp.publisher_db  AS PublisherDatabase,
-    spa.publisher    AS Publisher,
-    spa.name         AS Article,
-    st.name          AS SourceTable
-FROM dbo.MSreplication_services spa
-LEFT JOIN msdb.dbo.MSreplication_databases sp ON sp.publisher_db = spa.publisher_db
-LEFT JOIN msdbo.msreplication_articles    st ON st.publisher_id = spa.publisher_id
-WHERE spa.article = 1;
+IF OBJECT_ID('msdb.dbo.MSreplication_services') IS NULL
+    PRINT 'Replication is NOT installed on this instance - no MSreplication_* tables in msdb.';
+ELSE
+    PRINT 'Replication is installed.';
 GO
 
--- Existing subscriptions:
-SELECT
-    ss.subscription_db AS SubscriberDatabase
-FROM dbo.MSreplication_services ss
-WHERE ss.subscription_type = 1;
+-- The distribution database, if one has been configured at all:
+SELECT name, is_distributor
+FROM master.sys.servers
+WHERE server_id = 0;
 GO
+-- is_distributor = 0 means "this server is not a Distributor yet".
 
--- Are the replication agent jobs running? (MS Agent, not SQL Agent)
-SELECT
-    name        AS AgentJob,
-    enabled     AS IsEnabled
+-- SQL Agent jobs related to replication (SQL Agent is Stopped on this box,
+-- so this may return nothing even when replication is installed):
+SELECT name AS AgentJob, enabled AS IsEnabled
 FROM msdb.dbo.sysjobs
-WHERE name LIKE '%Replication%' OR name LIKE 'SQLSERVERAGENT%';
+WHERE name LIKE '%Replication%' OR name LIKE '%repl%'
+ORDER BY name;
 GO
 
 -- ---------------------------------------------------------------------------

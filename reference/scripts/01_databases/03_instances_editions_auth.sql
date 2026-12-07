@@ -104,12 +104,12 @@ GO
 SELECT
     servicename    AS ServiceName,
     status_desc    AS Status,
-    start_mode_desc AS StartMode,
-    start_name     AS RunsAsAccount
+    startup_type_desc AS StartMode,
+    service_account AS RunsAsAccount
 FROM sys.dm_server_services;
 GO
 -- status_desc = 'Running' confirms SQL Server is up.
--- start_mode_desc tells you whether it starts automatically or manually.
+-- startup_type_desc tells you whether it starts automatically or manually.
 -- start_name is the SERVICE ACCOUNT - the Windows identity the service runs
 -- as. That account needs rights to the data folders and the Windows Event Log.
 -- Never use LocalSystem for a production SQL Server; the virtual accounts
@@ -145,16 +145,20 @@ GO
 --   Checking which logins exist and how they authenticate:
 -- ============================================================================
 SELECT
-    name                                        AS LoginName,
-    type_desc                                   AS Type,
-    is_disabled                                 AS IsDisabled,
-    is_policy_checked                           AS PasswordPolicyChecked,
-    is_expiration_checked                       AS PasswordExpiryChecked,
-    create_date                                 AS CreatedOn
-FROM sys.server_principals
-WHERE type IN ('S', 'U', 'G')
-ORDER BY type_desc, name;
+    sp.name                                     AS LoginName,
+    sp.type_desc                                AS Type,
+    sp.is_disabled                              AS IsDisabled,
+    sl.is_policy_checked                        AS PasswordPolicyChecked,
+    sl.is_expiration_checked                    AS PasswordExpiryChecked,
+    sp.create_date                              AS CreatedOn
+FROM sys.server_principals sp
+LEFT JOIN sys.sql_logins sl ON sl.principal_id = sp.principal_id
+WHERE sp.type IN ('S', 'U', 'G')
+ORDER BY sp.type_desc, sp.name;
 GO
+-- NOTE: is_policy_checked / is_expiration_checked are columns of
+-- sys.sql_logins, NOT sys.server_principals - hence the LEFT JOIN.
+-- For Windows logins those columns are NULL, because no SQL password exists.
 -- type_desc values:
 --   S = SQL LOGIN          (a SQL Server login - has a SQL password)
 --   U = WINDOWS LOGIN      (maps to a Windows account - no SQL password)
@@ -187,16 +191,21 @@ GO
 --   server_memory_options. Default is automatic, which SQL Server manages.
 -- ============================================================================
 SELECT
-    sqlserver_start_time                        AS StartedAt,
-    total_server_memory_gb / 1024               AS MaxServerMemoryGB,
-    min_server_memory_gb / 1024                 AS MinServerMemoryGB,
-    DATEDIFF(HOUR, sqlserver_start_time, SYSDATETIME()) AS HoursSinceRestart
-FROM sys.dm_os_sys_memory;
+    si.sqlserver_start_time                            AS StartedAt,
+    DATEDIFF(HOUR, si.sqlserver_start_time, SYSDATETIME()) AS HoursSinceRestart,
+    CAST(maxc.value_in_use AS bigint) / 1024.0             AS MaxServerMemoryGB,
+    CAST(minc.value_in_use AS bigint) / 1024.0             AS MinServerMemoryGB,
+    CAST(sm.total_physical_memory_kb AS bigint) / 1024.0 / 1024 AS PhysicalMemoryGB
+FROM sys.dm_os_sys_info si
+CROSS JOIN sys.dm_os_sys_memory sm
+CROSS JOIN sys.configurations maxc
+CROSS JOIN sys.configurations minc
+WHERE maxc.name = 'max server memory (MB)'
+  AND minc.name = 'min server memory (MB)';
 GO
--- total_server_memory_gb is in KB, hence / 1024 to reach GB.
--- If this EQUALS your physical RAM, SQL Server is configured to take
--- everything. On a shared machine that starves Windows itself; the usual
--- advice is to leave 1-2 GB for the OS.
+-- max server memory is in MB, hence / 1024 to reach GB.
+-- 2147483647 = the default "unlimited" (SQL Server will take what it likes).
+-- On a shared machine leaving 1-2 GB for Windows is the usual advice.
 
 -- ============================================================================
 -- 5. COMPATIBILITY LEVEL - the 2005 vs 2025 difference, restated

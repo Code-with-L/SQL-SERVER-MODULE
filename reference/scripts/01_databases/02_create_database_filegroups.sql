@@ -258,9 +258,9 @@ GO
 -- ACTIVE_TRANSACTION - and the fix is to find and end that transaction, NOT
 -- to add disk. See 02_locking_and_blocking.sql, DBCC OPENTRAN.
 
-ALTER DATABASE SalesLab SET RECOVERY_MODEL SIMPLE;
+ALTER DATABASE SalesLab SET RECOVERY SIMPLE;
 GO
-ALTER DATABASE SalesLab SET RECOVERY_MODEL FULL;
+ALTER DATABASE SalesLab SET RECOVERY FULL;
 GO
 
 -- ============================================================================

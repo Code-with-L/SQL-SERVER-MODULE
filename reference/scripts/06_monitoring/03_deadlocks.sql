@@ -45,11 +45,15 @@ USE StudentRecordsDB;
 GO
 
 -- ---------------------------------------------------------------------------
--- 1. Is the server's deadlock detection even enabled? (It always is.)
+-- 1. Deadlock detection is ALWAYS on - there is no switch to turn it off.
+--    What you CAN read per session is the deadlock priority, which decides
+--    who survives when the victim is chosen:
+--       -10 (low)  ..  0 (normal, default)  ..  20 (high)
+--    A session with HIGHER priority is far less likely to be the victim.
 -- ---------------------------------------------------------------------------
 SELECT
-    is_deadlock_detector_on          AS DeadlockDetectorOn,
-    deadlock_monitoring_level        AS DeadlockMonitoringLevel
+    session_id            AS SessionID,
+    deadlock_priority     AS DeadlockPriority
 FROM sys.dm_exec_sessions
 WHERE session_id = @@SPID;
 GO
@@ -84,7 +88,7 @@ GO
 -- 3. Count deadlocks since start-up
 -- ---------------------------------------------------------------------------
 SELECT
-    cntr_name  AS CounterName,
+    counter_name  AS CounterName,
     cntr_value AS CumulativeCount
 FROM sys.dm_os_performance_counters
 WHERE object_name = 'SQLServer:Locks'

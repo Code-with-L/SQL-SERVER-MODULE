@@ -39,7 +39,7 @@ GO
 
 -- Is mail already configured?
 SELECT name, description FROM msdb.dbo.sysmail_profile;
-SELECT name, email_address, servertype FROM msdb.dbo.sysmail_account;
+SELECT name, email_address, display_name FROM msdb.dbo.sysmail_account;
 GO
 
 -- ---------------------------------------------------------------------------

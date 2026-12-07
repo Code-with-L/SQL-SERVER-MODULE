@@ -78,12 +78,17 @@ GO
 SELECT
     @@VERSION                                   AS ServerVersion,
     DB_NAME()                                   AS CurrentDatabase,
-    transaction_isolation_level                 AS SessionIsolationLevel,
-    is_read_committed_snapshot_on               AS ReadCommittedSnapshotOn,
-    snapshot_isolation_state                    AS SnapshotIsolationState
-FROM sys.databases
-WHERE name = DB_NAME();
+    s.transaction_isolation_level               AS SessionIsolationLevel,
+    d.is_read_committed_snapshot_on              AS ReadCommittedSnapshotOn,
+    d.snapshot_isolation_state                   AS SnapshotIsolationState
+FROM sys.databases d
+CROSS JOIN sys.dm_exec_sessions s
+WHERE d.name = DB_NAME()
+  AND s.session_id = @@SPID;
 GO
+-- NOTE: transaction_isolation_level is a column of sys.dm_exec_sessions,
+-- NOT of sys.databases. The two are unrelated views, hence the CROSS JOIN
+-- with one row from each.
 -- transaction_isolation_level reads:
 --   0 = READ UNCOMMITTED
 --   1 = READ COMMITTED
@@ -103,11 +108,12 @@ SELECT
     tl.request_session_id  AS SessionID,
     tl.resource_type       AS ResourceType,     -- DATABASE, TABLE, KEY, PAGE
     tl.request_mode        AS RequestMode,      -- S, U, X, IX
-    tl.status              AS LockStatus,       -- GRANTED / WAIT
-    tl.wait_type           AS WaitingFor,       -- only set when WAIT
-    tl.wait_time           AS WaitMilliseconds,
+    tl.request_status      AS LockStatus,       -- GRANT / WAIT / CONVERT
+    r.wait_type            AS WaitingFor,       -- only set when WAIT
+    r.wait_time            AS WaitMilliseconds,
     OBJECT_NAME(tl.resource_associated_entity_id) AS ObjectName
 FROM sys.dm_tran_locks tl
+LEFT JOIN sys.dm_exec_requests r ON r.session_id = tl.request_session_id
 WHERE tl.request_session_id = @@SPID
 ORDER BY tl.resource_type;
 GO
@@ -202,7 +208,7 @@ GO
 --    Cumulative since the last SQL Server start (or RESET after reading).
 -- ============================================================================
 SELECT
-    cntr_name                          AS Counter,
+    counter_name                       AS Counter,
     cntr_value                         AS CurrentValue,
     cntr_type                          AS Type,     -- 272696576 = cumulative
     cntr_type / 4294967296.0            AS Base

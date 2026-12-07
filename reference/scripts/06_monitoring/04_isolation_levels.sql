@@ -75,7 +75,14 @@ GO
 --
 --   Confirm it took effect:
 SELECT
-    transaction_isolation_level_desc AS CurrentIsolationLevel
+    CASE transaction_isolation_level
+        WHEN 0 THEN 'READ UNCOMMITTED'
+        WHEN 1 THEN 'READ COMMITTED'
+        WHEN 2 THEN 'REPEATABLE READ'
+        WHEN 3 THEN 'SERIALIZABLE'
+        WHEN 4 THEN 'SNAPSHOT'
+        ELSE 'unknown'
+    END AS CurrentIsolationLevel
 FROM sys.dm_exec_sessions
 WHERE session_id = @@SPID;
 GO
