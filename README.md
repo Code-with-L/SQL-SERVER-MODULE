@@ -38,7 +38,7 @@ that the repository itself tells the story of the course.
 | **Edition** | Enterprise Developer Edition (64-bit) |
 | **Authentication** | Windows Authentication (no SQL password stored anywhere) |
 | **Collation** | `SQL_Latin1_General_CP1_CI_AS` — *CI* = Case-Insensitive, *AS* = Accent-Sensitive |
-| **Course database** | `StudentRecordsDB` |
+| **Course database** | `StudentRecordsDB` (course schema) · `BikeStores` (sample data) |
 | **OS** | Windows 10 Home (ARM64) |
 
 ### System Databases
@@ -156,6 +156,51 @@ relationship in every database you will ever meet follows this pattern.
 
 ---
 
+## 🚲 Sample Database: BikeStores
+
+A second, complete sample database used for realistic practice queries.
+It ships as four scripts in [`reference/scripts/07_bikestores/`](reference/scripts/07_bikestores):
+
+| # | Script | What it does |
+|---|---|---|
+| 00 | `00_create_database.sql` | **Creates the `BikeStores` database** (the package forgot this step) |
+| 01 | `01_create_objects.sql` | Creates schemas `production` and `sales`, then 9 tables |
+| 02 | `02_load_data.sql` | Inserts the sample rows (~9,000 statements, ~1.2 MB) |
+| 99 | `99_drop_all_objects.sql` | Drops the tables and schemas when you want to start over |
+
+### Run order
+
+```sql
+-- in SSMS, one after the other:
+-- 00, then 01, then 02.   Use 99 only to start fresh.
+```
+
+### The two schemas
+
+```
+BikeStores
+├── production/
+│   ├── brands        categories     products       stocks
+└── sales/
+    ├── customers     stores         staffs
+    └── orders        order_items
+```
+
+`production` is the catalogue, `sales` the transactions. They are joined by
+foreign keys, so this database supports real multi-table queries:
+
+```sql
+SELECT c.first_name, c.last_name, o.order_id, o.order_date
+FROM  sales.customers c
+JOIN  sales.orders   o ON o.customer_id = c.customer_id
+ORDER BY o.order_date DESC;
+```
+
+> **Provenance:** the BikeStores scripts are © 2017 sqlservertutorial.net and
+> keep their original header. `00_create_database.sql` is ours.
+
+---
+
 ## 📁 Repository Structure
 
 ```text
@@ -177,7 +222,8 @@ SQL-SERVER-MODULE/
 │   │   ├── 03_security/       # Part 2 — GRANT, REVOKE, DENY, roles
 │   │   ├── 04_snapshots/      # Part 3 — create / read / drop snapshots
 │   │   ├── 05_replication/    # Part 3 — types, agents, inspection queries
-│   │   └── 06_monitoring/     # Part 4 — locks, blocking, deadlocks, isolation
+│   │   ├── 06_monitoring/     # Part 4 — locks, blocking, deadlocks, isolation
+│   │   └── 07_bikestores/     # Sample DB — build, load and drop BikeStores
 │   └── assets/                # 11 animated SVG diagrams (no JS, no GIFs)
 │       ├── logo.svg ├── banner.svg ├── schema.svg ├── codeeditor.svg
 │       ├── gitlog.svg ├── copyonwrite.svg ├── deadlock.svg ├── isolation.svg
@@ -430,6 +476,11 @@ committed — they are Microsoft-copyrighted documentation):
 | 2 | Tables, data types, temporary tables, permissions, `GRANT` | ✅ converted |
 | 3 | Database snapshots and replication | ✅ converted |
 | 4 | Profiler, SQL Trace, locking, deadlocks, isolation levels | ✅ converted |
+| 5 | SQL Server Administration (added later) | ⏳ converting |
+| — | Loading Sample Database (instructions for BikeStores) | ⏳ converting |
+
+The **BikeStores** sample database scripts are tracked in Git under
+`reference/scripts/07_bikestores/`; the PDFs stay local like the manuals.
 
 > **Note on versioning:** the manuals target **SQL Server 2005** (compatibility level 90).
 > This project runs on **SQL Server 2025** (level 170). Core concepts are unchanged, but
